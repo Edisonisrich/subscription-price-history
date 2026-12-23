@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://edisonisrich.github.io/subscription-price-history/sitemap.xml
