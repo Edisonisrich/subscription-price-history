@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>守護女神 — 網頁原型 v1</title>
+<style>
+  :root{
+    --gold:#FFC93C; --gold2:#E8A020; --gem:#38B6FF; --ink:#1E1B26;
+    --panel:rgba(20,22,44,.92); --panel2:rgba(30,34,66,.95);
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; padding:0; height:100%; overflow:hidden; background:#79c7ee;
+    font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif; color:#fff;
+    touch-action:none; user-select:none; -webkit-user-select:none; }
+  #scene{ position:fixed; inset:0; }
+  canvas{ display:block; }
+
+  /* ---------- HUD ---------- */
+  #hud{ position:fixed; top:0; left:0; right:0; padding:8px 10px; pointer-events:none;
+    display:flex; flex-direction:column; gap:5px; z-index:5; }
+  .bar-row{ display:flex; align-items:center; gap:8px; }
+  .bar-label{ font-size:12px; font-weight:700; text-shadow:0 1px 3px rgba(0,0,0,.6); min-width:44px; }
+  .bar{ flex:1; height:16px; background:rgba(0,0,0,.45); border-radius:9px; overflow:hidden;
+    border:2px solid rgba(255,255,255,.75); position:relative; }
+  .bar > .fill{ height:100%; width:100%; transition:width .18s; border-radius:6px; }
+  .bar > .shieldfill{ position:absolute; top:0; left:0; height:100%; background:rgba(160,220,255,.75); transition:width .18s; }
+  .bar > .txt{ position:absolute; inset:0; text-align:center; font-size:11px; font-weight:700; line-height:13px;
+    text-shadow:0 1px 2px rgba(0,0,0,.8); }
+  #goddessFill{ background:linear-gradient(90deg,#FFE9A8,var(--gold)); }
+  #playerFill{ background:linear-gradient(90deg,#5BE584,#17B978); }
+  #xpBar{ height:9px; }
+  #xpFill{ background:linear-gradient(90deg,#B45CFF,#7B4DFF); }
+  .hud-chip{ background:rgba(0,0,0,.5); border-radius:12px; padding:2px 10px; font-size:12px; font-weight:700;
+    border:1.5px solid rgba(255,255,255,.5); white-space:nowrap; }
+  #hudTop{ display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  #hudBtns{ margin-left:auto; display:flex; gap:6px; pointer-events:auto; }
+  .hbtn{ background:var(--panel2); color:#fff; border:2px solid var(--gold2); border-radius:12px;
+    padding:4px 12px; font-size:13px; font-weight:700; cursor:pointer; }
+  .hbtn:active{ transform:scale(.95); }
+  #schoolBar{ display:flex; gap:5px; flex-wrap:wrap; }
+  .school-chip{ font-size:11px; padding:2px 8px; border-radius:10px; background:rgba(0,0,0,.5);
+    border:1.5px solid rgba(255,255,255,.35); font-weight:700; }
+  .school-chip.res1{ box-shadow:0 0 8px 2px rgba(255,255,255,.55); }
+  .school-chip.res2{ box-shadow:0 0 10px 3px var(--gold); border-color:var(--gold); }
+  #downBanner{ position:fixed; top:38%; left:50%; transform:translate(-50%,-50%); z-index:6;
+    background:rgba(120,10,30,.85); padding:10px 22px; border-radius:16px; font-size:20px; font-weight:800;
+    display:none; text-align:center; border:2px solid #FF2E4D; }
+  #waveBanner{ position:fixed; top:26%; left:50%; transform:translate(-50%,-50%); z-index:4;
+    font-size:30px; font-weight:900; color:#fff; text-shadow:0 2px 0 var(--gold2),0 4px 14px rgba(0,0,0,.5);
+    display:none; pointer-events:none; letter-spacing:2px; }
+  #hint{ position:fixed; bottom:10px; left:50%; transform:translateX(-50%); z-index:4; font-size:12px;
+    background:rgba(0,0,0,.45); padding:4px 14px; border-radius:12px; pointer-events:none; text-align:center; }
+
+  /* ---------- 通用彈窗 ---------- */
+  .overlay{ position:fixed; inset:0; background:rgba(8,8,24,.72); z-index:20; display:none;
+    align-items:center; justify-content:center; padding:12px; }
+  .overlay.show{ display:flex; }
+  .panel{ background:var(--panel); border:2.5px solid var(--gold2); border-radius:20px; padding:18px;
+    max-width:860px; width:100%; max-height:92vh; overflow-y:auto; box-shadow:0 12px 40px rgba(0,0,0,.6); }
+  .panel h2{ margin:0 0 4px; font-size:22px; color:var(--gold); text-align:center; }
+  .panel .sub{ text-align:center; font-size:13px; color:#C9D2F0; margin-bottom:12px; }
+  .cards{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .card{ width:172px; background:var(--panel2); border:2.5px solid #8892B8; border-radius:16px; padding:12px;
+    cursor:pointer; transition:transform .08s; position:relative; }
+  .card:hover{ transform:translateY(-3px); }
+  .card:active{ transform:scale(.97); }
+  .card .rname{ font-size:16px; font-weight:800; margin:4px 0; }
+  .card .rdesc{ font-size:12.5px; color:#D8DEF5; line-height:1.5; min-height:56px; }
+  .card .rtag{ font-size:11px; font-weight:700; padding:1px 8px; border-radius:8px; color:#10122B; display:inline-block; }
+  .card .lvtag{ position:absolute; top:8px; right:8px; font-size:11px; background:rgba(0,0,0,.55);
+    padding:1px 7px; border-radius:8px; font-weight:700; }
+  .modal-foot{ display:flex; justify-content:center; gap:10px; margin-top:14px; flex-wrap:wrap; align-items:center; }
+  .btn{ background:linear-gradient(180deg,var(--gold),var(--gold2)); color:#3A2703; border:none; border-radius:14px;
+    padding:10px 22px; font-size:15px; font-weight:800; cursor:pointer; box-shadow:0 3px 0 #9A6B0E; }
+  .btn:active{ transform:translateY(2px); box-shadow:none; }
+  .btn.ghost{ background:var(--panel2); color:#fff; border:2px solid #8892B8; box-shadow:none; }
+  .btn:disabled{ opacity:.45; cursor:not-allowed; }
+  .pity{ font-size:12px; color:#FFE9A8; text-align:center; margin-top:8px; }
+
+  /* ---------- 主畫面 ---------- */
+  #hub{ position:fixed; inset:0; z-index:30; overflow-y:auto; padding:16px 12px 30px;
+    background:linear-gradient(180deg,#79c7ee 0%,#58CC4A 130%); display:none; }
+  #hub.show{ display:block; }
+  .hub-inner{ max-width:820px; margin:0 auto; }
+  #hub h1{ text-align:center; font-size:34px; margin:6px 0 2px; color:#fff;
+    text-shadow:0 2px 0 var(--gold2),0 5px 18px rgba(0,0,0,.35); letter-spacing:3px; }
+  .hub-sub{ text-align:center; font-size:13px; color:#FFF6D8; margin-bottom:12px; font-weight:700;
+    text-shadow:0 1px 3px rgba(0,0,0,.4); }
+  .hub-box{ background:var(--panel); border:2.5px solid var(--gold2); border-radius:18px; padding:14px 16px; margin-bottom:12px; }
+  .hub-box h3{ margin:0 0 8px; font-size:16px; color:var(--gold); }
+  .res-row{ display:flex; gap:8px; flex-wrap:wrap; font-size:14px; font-weight:700; }
+  .res-chip{ background:rgba(255,255,255,.12); padding:4px 12px; border-radius:12px; }
+  .room-grid{ display:flex; gap:6px; flex-wrap:wrap; }
+  .room-dot{ width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-weight:800; font-size:15px; border:2.5px solid rgba(255,255,255,.5); background:rgba(255,255,255,.12); color:#AAB; }
+  .room-dot.done{ background:#17B978; color:#fff; }
+  .room-dot.next{ background:var(--gold); color:#3A2703; border-color:#fff; box-shadow:0 0 10px var(--gold); }
+  .inv-item{ display:flex; align-items:center; gap:8px; background:rgba(255,255,255,.08); border-radius:12px;
+    padding:6px 10px; margin:4px 0; font-size:13.5px; flex-wrap:wrap; }
+  .tier-badge{ font-weight:800; padding:1px 9px; border-radius:8px; color:#10122B; font-size:12px; }
+  .mini-btn{ background:#39406E; color:#fff; border:1.5px solid #8892B8; border-radius:10px; padding:4px 12px;
+    font-size:12.5px; font-weight:700; cursor:pointer; }
+  .mini-btn:disabled{ opacity:.4; cursor:not-allowed; }
+  .pitybar{ flex:1; min-width:120px; height:12px; background:rgba(0,0,0,.5); border-radius:7px; overflow:hidden; border:1.5px solid rgba(255,255,255,.5); }
+  .pitybar > div{ height:100%; background:linear-gradient(90deg,#B45CFF,#FF9F1C); }
+  .bless-list{ font-size:13px; line-height:1.9; }
+  .big-cta{ display:block; width:100%; padding:15px; font-size:20px; margin:4px 0 10px; }
+  .foot-note{ font-size:11.5px; color:#3D4A2A; text-align:center; font-weight:600; }
+  /* 原型廣告版位註記：正式版僅自願激勵廣告 3 點位、零插屏（GDD 6.1）；原型不接廣告 */
+  .ad-slot-note{ border:1.5px dashed rgba(255,255,255,.45); border-radius:12px; padding:6px; text-align:center;
+    font-size:11px; color:#D8DEF5; margin-top:8px; }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+
+<!-- HUD -->
+<div id="hud" style="display:none">
+  <div class="bar-row">
+    <div class="bar-label">👑 女神</div>
+    <div class="bar"><div class="fill" id="goddessFill"></div><div class="shieldfill" id="goddessShieldFill" style="width:0"></div><div class="txt" id="goddessTxt"></div></div>
+  </div>
+  <div class="bar-row">
+    <div class="bar-label">🏹 守護者</div>
+    <div class="bar"><div class="fill" id="playerFill"></div><div class="txt" id="playerTxt"></div></div>
+    <div class="bar" id="xpBar" style="max-width:180px"><div class="fill" id="xpFill" style="width:0"></div></div>
+    <div class="hud-chip" id="lvChip">Lv.1</div>
+  </div>
+  <div id="hudTop">
+    <span class="hud-chip" id="roomChip">第 1 房</span>
+    <span class="hud-chip" id="waveChip">第 1 / 5 波</span>
+    <span class="hud-chip" id="goldChip">🪙 0</span>
+    <span class="hud-chip" id="energyChip">⚡ 30</span>
+    <span id="schoolBar"></span>
+    <span id="hudBtns">
+      <button class="hbtn" id="pauseBtn">⏸ 暫停</button>
+      <button class="hbtn" id="quitBtn">🏠 主畫面</button>
+    </span>
+  </div>
+</div>
+<div id="waveBanner"></div>
+<div id="downBanner">守護者倒地！<br><span id="downCount" style="font-size:15px"></span></div>
+<div id="hint" style="display:none">按住拖曳＝移動走位，放開＝停下自動射擊（或用 WASD／方向鍵）</div>
+
+<!-- 通用選卡彈窗（能力／祝福） -->
+<div class="overlay" id="pickOverlay">
+  <div class="panel">
+    <h2 id="pickTitle">三選一</h2>
+    <div class="sub" id="pickSub"></div>
+    <div class="cards" id="pickCards"></div>
+    <div class="modal-foot">
+      <button class="btn ghost" id="rerollBtn">🔀 重抽</button>
+      <span id="rerollInfo" style="font-size:12.5px;color:#C9D2F0"></span>
+    </div>
+    <div class="pity" id="pityInfo"></div>
+  </div>
+</div>
+
+<!-- 事件彈窗 -->
+<div class="overlay" id="eventOverlay">
+  <div class="panel">
+    <h2>✦ 命運的分岔 ✦</h2>
+    <div class="sub">前往下一房之前，女神給你一次抉擇（代價都寫在牌面上）</div>
+    <div class="cards" id="eventCards"></div>
+  </div>
+</div>
+
+<!-- 商人彈窗 -->
+<div class="overlay" id="shopOverlay">
+  <div class="panel">
+    <h2>🧳 神秘商人</h2>
+    <div class="sub" id="shopSub">只收金幣，價格明示；可以不買直接離開</div>
+    <div class="cards" id="shopCards"></div>
+    <div class="modal-foot"><button class="btn ghost" id="shopLeave">離開（不買）</button></div>
+  </div>
+</div>
+
+<!-- 結算彈窗 -->
+<div class="overlay" id="resultOverlay">
+  <div class="panel" style="max-width:520px">
+    <h2 id="resultTitle">過關！</h2>
+    <div class="sub" id="resultSub"></div>
+    <div id="resultBody" style="font-size:14.5px;line-height:2"></div>
+    <div class="modal-foot"><button class="btn" id="resultBtn">繼續</button></div>
+    <div class="ad-slot-note">廣告版位註記：正式版此處為「自願」激勵廣告點位①（結算掉落加倍），原型不接廣告、零插屏</div>
+  </div>
+</div>
+
+<!-- 主畫面 -->
+<div id="hub">
+  <div class="hub-inner">
+    <h1>守 護 女 神</h1>
+    <div class="hub-sub">網頁原型 v1 — 單指 roguelite × 守護女神 × 公平變現｜玩法驗證中，數值皆為起始值</div>
+
+    <div class="hub-box">
+      <div class="res-row">
+        <span class="res-chip">⚡ 體力 <b id="hubEnergy">30 / 30</b></span>
+        <span class="res-chip">🪙 金幣 <b id="hubGold">0</b></span>
+        <span class="res-chip">✨ 星塵 <b id="hubStardust">0</b></span>
+        <span class="res-chip">📖 遺物圖鑑 <b id="hubRelicDex">0 / 4</b></span>
+      </div>
+      <div style="font-size:12px;color:#C9D2F0;margin-top:6px">體力：通關扣 5、失敗只扣 2（公平版）；原型回復加速為 30 秒 1 點（正式版 10 分鐘）</div>
+    </div>
+
+    <button class="btn big-cta" id="startBtn">▶ 開始守護（第 1 房）</button>
+
+    <div class="hub-box">
+      <h3>🗺️ 第一章進度</h3>
+      <div class="room-grid" id="roomGrid"></div>
+      <div style="font-size:12.5px;color:#C9D2F0;margin-top:8px" id="chapterNote"></div>
+      <button class="mini-btn" id="resetChapterBtn" style="margin-top:8px">重置本章（清空祝福與遺物，退還一半重抽金幣）</button>
+    </div>
+
+    <div class="hub-box">
+      <h3>🏹 裝備 — 守護者長弓（掉落＋2 合 1＋進度條保底）</h3>
+      <div id="weaponInv"></div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+        <span style="font-size:12.5px">升階進度條（保底）</span>
+        <div class="pitybar"><div id="mergePityFill" style="width:0%"></div></div>
+        <span style="font-size:12.5px" id="mergePityTxt">0 / 4</span>
+      </div>
+      <div style="font-size:12px;color:#C9D2F0">合成滿 4 次，必定產出高一級的長弓。出戰自動裝備最高級的一把。</div>
+    </div>
+
+    <div class="hub-box">
+      <h3>🔮 遺物（2 槽，僅關卡之間可更換）</h3>
+      <div id="relicSlots"></div>
+    </div>
+
+    <div class="hub-box">
+      <h3>🌸 本章女神祝福</h3>
+      <div class="bless-list" id="hubBlessings">尚未獲得祝福 — 打完第一房後，女神會賜予三選一祝福，跨關保留。</div>
+      <div style="font-size:12.5px;color:#FFE9A8;margin-top:6px" id="hubPity"></div>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <a class="btn ghost" href="stats.html" style="text-decoration:none">📊 留存數據面板</a>
+      <button class="btn ghost" id="wipeBtn">🗑️ 清除全部本機存檔</button>
+    </div>
+    <p class="foot-note">原型操作：按住拖曳移動、放開停下自動射擊；WASD／方向鍵也可。所有資料只存在本機 localStorage，不註冊、不收個資。</p>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

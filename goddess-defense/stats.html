@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>守護女神 — 留存數據面板（本機）</title>
+<style>
+  body{ font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif; background:#14162e; color:#fff;
+    margin:0; padding:18px 14px 40px; }
+  .wrap{ max-width:760px; margin:0 auto; }
+  h1{ font-size:22px; color:#FFC93C; margin:4px 0 2px; }
+  .sub{ color:#C9D2F0; font-size:13px; margin-bottom:14px; line-height:1.6; }
+  table{ width:100%; border-collapse:collapse; margin-bottom:16px; font-size:14px; }
+  th,td{ border:1px solid #39406E; padding:8px 10px; text-align:left; }
+  th{ background:#23264a; color:#FFE9A8; }
+  .pass{ color:#5BE584; font-weight:800; }
+  .fail{ color:#FF7A90; font-weight:800; }
+  .na{ color:#AAB; }
+  .box{ background:#1d2042; border:2px solid #E8A020; border-radius:14px; padding:12px 16px; margin-bottom:14px; }
+  a.btn{ display:inline-block; background:#39406E; color:#fff; border:2px solid #8892B8; border-radius:12px;
+    padding:8px 18px; text-decoration:none; font-weight:700; font-size:14px; }
+  .mono{ font-family:ui-monospace,Menlo,monospace; font-size:12.5px; word-break:break-all; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📊 守護女神 — 留存數據面板</h1>
+  <div class="sub">
+    本機 localStorage 埋點判讀（不註冊、不收個資）。門檻依 GDD 9.2 建議值先行採用：
+    次日回訪 ≥20%、單次時長中位 ≥4 分、第一關完成率 ≥60%、第二關啟動率 ≥45%、有效樣本 ≥100 才判讀。<br>
+    ⚠️ 本面板只讀得到「這台裝置」的數據；單裝置的次日回訪只能判讀有／無，百分比需導流累積 ≥100 名有效玩家後才成立。
+  </div>
+  <div id="content">讀取中…</div>
+  <a class="btn" href="index.html">← 回遊戲</a>
+  <button class="btn" id="exportBtn" style="cursor:pointer">⬇ 匯出原始埋點 JSON</button>
+</div>
+<script type="module">
+  import { computeStats, GATES } from './src/telemetry.js';
+  const s = computeStats();
+  const el = document.getElementById('content');
+  if (!s || s.totalEvents === 0) {
+    el.innerHTML = '<div class="box">尚無數據 — 先回遊戲打完第一房，這裡就會開始累積。</div>';
+  } else {
+    const gateVal = {
+      returnedNextDay: s.pastFirstDay ? (s.returnedNextDay ? '有回訪 ✔' : '尚未回訪') : null,
+      sessionMedianMin: s.sessionMedianMin,
+      room1CompletionRate: s.room1CompletionRate,
+      room2StartRate: s.room2StartRate,
+      qualifiedPlayers: s.qualifiedPlayers,
+    };
+    const gatePass = {
+      returnedNextDay: s.pastFirstDay ? s.returnedNextDay : null,
+      sessionMedianMin: s.sessionMedianMin == null ? null : s.sessionMedianMin >= 4,
+      room1CompletionRate: s.room1CompletionRate == null ? null : s.room1CompletionRate >= 0.60,
+      room2StartRate: s.room2StartRate == null ? null : s.room2StartRate >= 0.45,
+      qualifiedPlayers: s.qualifiedPlayers >= 100,
+    };
+    let rows = GATES.map(g => {
+      const v = gateVal[g.key];
+      const disp = g.key === 'returnedNextDay' ? (v == null ? '—' : v) : (g.fmt ? g.fmt(v) : v);
+      const p = gatePass[g.key];
+      const verdict = p == null ? '<span class="na">尚無判讀條件</span>' : p ? '<span class="pass">達標</span>' : '<span class="fail">未達</span>';
+      return '<tr><td>' + g.name + '</td><td>' + disp + '</td><td>' + g.target + '</td><td>' + verdict + '</td></tr>' +
+        (g.note ? '<tr><td colspan="4" style="font-size:12px;color:#AAB">' + g.note + '</td></tr>' : '');
+    }).join('');
+    let roomRows = Object.keys(s.roomStarts).sort((a, b) => a - b).map(r =>
+      '<tr><td>第 ' + r + ' 房</td><td>' + s.roomStarts[r] + '</td><td>' + (s.roomClears[r] || 0) + '</td></tr>').join('');
+    el.innerHTML =
+      '<table><tr><th>指標</th><th>目前值</th><th>門檻</th><th>判讀</th></tr>' + rows + '</table>' +
+      '<div class="box"><b>原始計數</b><br>' +
+      '裝置 ID：<span class="mono">' + s.deviceId + '</span><br>' +
+      '首次遊玩日：' + s.firstSeenDay + '｜活躍天數：' + s.activeDays.join('、') + '<br>' +
+      'Sessions：' + s.totalSessions + ' 次｜各 session 開局數：' + s.runsPerSession.join('、') +
+      '｜單 session 最多連開 ' + s.maxRunsInSession + ' 局<br>' +
+      '各 session 時長（分）：' + (s.sessionDurationsMin.join('、') || '—') + '<br>' +
+      '埋點事件總數：' + s.totalEvents + '</div>' +
+      '<table><tr><th>房間</th><th>啟動次數</th><th>完成次數</th></tr>' + roomRows + '</table>';
+  }
+  document.getElementById('exportBtn').onclick = () => {
+    const raw = localStorage.getItem('gd_telemetry_v1') || '{}';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
+    a.download = 'goddess-defense-telemetry.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+</script>
+</body>
+</html>
